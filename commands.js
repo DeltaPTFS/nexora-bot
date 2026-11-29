@@ -2,7 +2,7 @@
 const crypto=require('node:crypto');
 const {ids,roles,site,secret}=require('./config');
 const {command:format,formats,build,hasFormatRole}=require('./formats');
-const eventChoices=[['Order received','requested'],['Quote approved','approved'],['Payment confirmed','paid'],['Order claimed','claimed'],['Order in progress','in_progress'],['Order complete','ready'],['Order declined','declined'],['General update','update']].map(([name,value])=>({name,value}));
+const eventChoices=[['Order received','requested'],['Quote approved','approved'],['Payment confirmed','paid'],['Order claimed','claimed'],['Order in progress','in_progress'],['Order complete','ready'],['Order declined','declined'],['General update','update'],['Additional information requested','information'],['Customer action required','action_required'],['Timeline or scheduling update','timeline'],['Delay or issue notification','delay'],['Project milestone update','milestone'],['Revision or feedback request','revision'],['Delivery or handover details','delivery'],['Customer support follow-up','follow_up']].map(([name,value])=>({name,value}));
 const defs=[format,{name:'nexora',description:'Nexora Studios account and staff tools',type:1,options:[
  {type:1,name:'panel',description:'Open your authorized website panels'},
  {type:1,name:'roles',description:'Founder only: view current server roles'},
@@ -13,7 +13,8 @@ const defs=[format,{name:'nexora',description:'Nexora Studios account and staff 
  ]},{name:'notify',description:'Leadership: send a status-checked customer notification',type:1,default_member_permissions:'0',options:[
  {type:3,name:'order',description:'Current private order number from the panel',required:true,min_length:35,max_length:35},
  {type:3,name:'event',description:'Notification type',required:true,choices:eventChoices},
- {type:3,name:'delivery',description:'Email or Discord DM',required:true,choices:[{name:'Email',value:'email'},{name:'Discord DM',value:'discord'},{name:'Both',value:'both'}]}
+ {type:3,name:'delivery',description:'Email or Discord DM',required:true,choices:[{name:'Email',value:'email'},{name:'Discord DM',value:'discord'},{name:'Both',value:'both'}]},
+ {type:3,name:'message',description:'Explain the update (required for custom notification types)',required:false,max_length:1000}
  ]}];
 const flags=64,mentions={parse:[]};
 function link(label,path){return {type:2,style:5,label,url:site+path}}
@@ -21,7 +22,9 @@ const linkRow=(...components)=>({type:1,components});
 function imageURL(v){try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&((['cdn.discordapp.com','media.discordapp.net'].includes(u.hostname)&&u.pathname.startsWith('/attachments/'))||u.origin===site)?u.href:null}catch{return null}}
 async function sendNotice(i){
  if(secret.length<32)throw Error('Website bridge secret is not configured.');
- const body=JSON.stringify({actor:i.user.id,order:i.options.getString('order',true),event:i.options.getString('event',true),channels:i.options.getString('delivery',true)==='both'?['email','discord']:[i.options.getString('delivery',true)]});
+ const event=i.options.getString('event',true),message=(i.options.getString('message')||'').trim();
+ if(['update','information','action_required','timeline','delay','milestone','revision','delivery','follow_up'].includes(event)&&!message)throw Error('Notification message is required for this type.');
+ const body=JSON.stringify({actor:i.user.id,order:i.options.getString('order',true),event,message,channels:i.options.getString('delivery',true)==='both'?['email','discord']:[i.options.getString('delivery',true)]});
  const stamp=String(Date.now()),sig=crypto.createHmac('sha256',secret).update('POST\n/notice\n'+stamp+'\n'+body).digest('hex');
  const response=await fetch(site+'/api/discord-format?bridge=notice',{method:'POST',headers:{'Content-Type':'application/json','x-nexora-time':stamp,'x-nexora-signature':sig},body,signal:AbortSignal.timeout(20000)});
  const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||'Website notification unavailable.');return data.warning||'Notification processed; check the order history.';
