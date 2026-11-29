@@ -1,0 +1,16 @@
+{
+  "name": "nexora-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nexora Systems Discord bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "discord.js": "^14.22.1"
+  }
+}
