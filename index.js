@@ -28,7 +28,7 @@ client.once(Events.ClientReady,async ready=>{
   if(String(process.env.NEXORA_REGISTER_COMMANDS||'true').toLowerCase()==='true'){await commands.register(client,d.id);console.log('Registered /format, /nexora and /notify in the verified guild.')}
  }catch(e){console.error('Nexora startup verification failed: '+(e.code?'Discord API code '+e.code:e.message));}
 });
-client.on(Events.InteractionCreate,i=>{commands.handle(i,directory).catch(()=>console.error('Interaction failed; check command registration and permissions.'))});
+client.on(Events.InteractionCreate,i=>{(async()=>{if(!await require('./loa').handle(i))await commands.handle(i,directory)})().catch(()=>console.error('Interaction failed; check command registration and permissions.'))});
 client.on(Events.GuildRoleCreate,()=>{cache=null});client.on(Events.GuildRoleDelete,()=>{cache=null});client.on(Events.GuildRoleUpdate,()=>{cache=null});
 client.on(Events.Error,()=>console.error('Discord client error; check hosting connectivity.'));
 function shutdown(){bridge?.close();client.destroy();process.exit(0)}
