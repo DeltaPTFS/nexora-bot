@@ -16,7 +16,7 @@ async function directory(force=false){
 }
 client.once(Events.ClientReady,async ready=>{
  console.log('Nexora Systems connected as '+ready.user.tag+' ('+ready.user.id+')');
- console.log('Nexora Reach Us registration build 2026-12-23-r5; target guild '+ids.guild);
+ console.log('Nexora Reach Us registration build 2026-12-23-r6; target guild '+ids.guild);
  if(ready.user.id!==ids.bot){console.error('Wrong Discord application token. Expected bot '+ids.bot+'; command registration stopped.');client.destroy();process.exitCode=1;return;}
  bridge=createBridge(client,directory);
  const registerEnabled=String(process.env.NEXORA_REGISTER_COMMANDS||'true').toLowerCase()==='true';

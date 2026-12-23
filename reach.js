@@ -1,5 +1,6 @@
 'use strict';
 const path=require('node:path');
+const {randomBytes}=require('node:crypto');
 const {ChannelType}=require('discord.js');
 const {site,ids}=require('./config');
 const mentions={parse:[]};
@@ -11,6 +12,27 @@ const options=[
  {label:'Careers',value:'careers',description:'Operations Team · applications and career opportunities',emoji:{id:'1576713150516961300',name:'careers'}},
  {label:'General Inquiries',value:'general',description:'Operations Team · studio and service questions',emoji:{id:'1576713199376531607',name:'documents'}}
 ];
+const MENU_PREFIX='nx:reach:select',MENU_PLACEHOLDER='Select how we can help you';
+const isMenuId=id=>typeof id==='string'&&(id===MENU_PREFIX||/^nx:reach:select:[a-f0-9]{16}$/.test(id));
+const selectMenu=()=>({type:3,custom_id:MENU_PREFIX+':'+randomBytes(8).toString('hex'),placeholder:MENU_PLACEHOLDER,min_values:1,max_values:1,options:options.map(option=>({...option,default:false}))});
+async function resetMenu(i){
+ // Edit only the menu on the original bot message. Keep custom images, layout,
+ // attachments and text intact; a new custom_id clears the client's selection.
+ const message=i.message;
+ if(!message?.edit||message.author?.id!==i.client?.user?.id||!message.author?.bot)return;
+ let changed=false;
+ const reset=raw=>{
+  const component=typeof raw.toJSON==='function'?raw.toJSON():raw;
+  if(component.type===3&&isMenuId(component.custom_id)){changed=true;return selectMenu()}
+  if(Array.isArray(component.components))return {...component,components:component.components.map(reset)};
+  if(component.type===12&&Array.isArray(component.items))return {...component,items:component.items.map(({media,description,spoiler})=>({media:{url:media.url},...(description!=null?{description}:{}),...(spoiler!=null?{spoiler}:{})}))};
+  return component;
+ };
+ try{
+  const components=message.components.map(reset);
+  if(changed)await message.edit({components,allowedMentions:mentions});
+ }catch(e){console.warn('Reach Us dropdown reset failed:',e.code||e.status||e.name)}
+}
 const command={name:'reach-us',description:'Open your private Nexora Studios support menu',type:1,integration_types:[0],contexts:[1],options:[
  {type:11,name:'top-banner',description:'Optional image for the top of this private menu'},
  {type:11,name:'bottom-banner',description:'Optional image for the bottom of this private menu'}
@@ -44,7 +66,7 @@ function panel(top,bottom,notice,publicPanel=false){
   text('> <:bot:1576699841545764998> **Discord — Preferred Contact Method**\n> '+(publicPanel?'Select a department below and Nexora Systems will message you privately.':'Our support team assists you privately through this DM.')+'\n\n> <:documents:1576713199376531607> **Email — Formal Correspondence**\n> nexorastudioscreate@gmail.com\n\n> <:store:1576709193275154632> **[Website — Orders & Billing]('+site+'/projects)**\n> Submit orders, track progress and request refunds.'),
   text('<:security:1576699972324430026> **Security Notice**\nNexora Studios staff will never ask for your password, authentication codes, payment card details, tokens, or other sensitive information unrelated to this server. Never share these details, even with someone claiming to be staff. Ticket conversations are stored for authorized support staff.'+(notice?'\n\n**Support status:** '+notice:'')),
   gallery(last,'Nexora blue divider'),
-  {type:1,components:[{type:3,custom_id:'nx:reach:select',placeholder:'Select how we can assist you',min_values:1,max_values:1,options}]}
+  {type:1,components:[selectMenu()]}
  ]};
 }
 const link=(label,route)=>({type:2,style:5,label,url:site+route});
@@ -60,7 +82,7 @@ async function register(client){await client.rest.post('/applications/'+client.u
 async function registerGuild(client,guildId){const {contexts,integration_types,...guildCommand}=command;return client.rest.post('/applications/'+client.user.id+'/guilds/'+guildId+'/commands',{body:{...guildCommand,description:'Leadership: publish the Reach Us menu in #reach-us'}})}
 async function handle(i,open,directory){
  const cmd=i.isChatInputCommand()&&i.commandName==='reach-us';
- const menu=i.isStringSelectMenu()&&i.customId==='nx:reach:select';
+ const menu=i.isStringSelectMenu()&&isMenuId(i.customId);
  const start=i.isButton()&&i.customId.startsWith('nx:reach:start:');
  const modal=i.isModalSubmit()&&i.customId.startsWith('nx:reach:modal:');
  if(!cmd&&!menu&&!start&&!modal)return false;
@@ -85,6 +107,7 @@ async function handle(i,open,directory){
    else await i.user.send({content:'**'+option.label+' | Nexora Studios™**\nContinue privately by selecting the button below. Your description will be visible only to authorized support staff in a private staff channel. Staff will never request passwords or sensitive credentials.',components:[{type:1,components:[{type:2,style:1,label:'Continue privately',custom_id:'nx:reach:start:'+option.value}]}],allowedMentions:mentions});
    await i.editReply({content:'Check your DMs from Nexora Systems to continue privately.',allowedMentions:mentions});
   }catch(e){await i.editReply({content:e.code===50007?'I could not DM you. Enable direct messages, or DM Nexora Systems and send ticket.':'Unable to open private support. DM Nexora Systems and send ticket.',allowedMentions:mentions}).catch(()=>{})}
+  finally{if(isReachChannel(i))await resetMenu(i)}
   return true;
  }
  if(!isDM(i)){await i.reply({content:'For privacy, use this menu in a direct message with Nexora Systems.',...(i.inGuild()?{flags:64}:{}),allowedMentions:mentions});return true}
@@ -106,10 +129,10 @@ async function handle(i,open,directory){
  }catch(e){
   const message=e.status===409?'You already have an open ticket. Continue sending messages in this DM.':e.status===403?'Support requires access to the official Nexora server. Contact us by email if you need help.' :'Private support is temporarily unavailable. No new ticket is confirmed. Please try again or email nexorastudioscreate@gmail.com.';
   if(i.deferred||i.replied)await i.editReply({content:message,allowedMentions:mentions}).catch(()=>{});else await i.reply({content:message,allowedMentions:mentions}).catch(()=>{});
- }
+ }finally{if(menu)await resetMenu(i)}
  return true;
 }
-module.exports={command,options,panel,register,registerGuild,handle};
+module.exports={command,options,panel,register,registerGuild,handle,resetMenu};
 
 
 
