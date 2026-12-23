@@ -6,7 +6,7 @@ Node.js 22+ gateway bot for Nexora Studios. Use the existing Discord application
 - Start: `npm install` then `npm start`; Bot-Hosting startup file `index.js`. Node 24 is supported.
 - Set `DISCORD_BOT_TOKEN` as a secret. Keep it out of source, screenshots and logs.
 - `DISCORD_GUILD_ID`: use the actual server ID printed in the private console. The known Order Logs channel and exact Founder role must belong to that guild.
-- `NEXORA_REGISTER_COMMANDS=true` (default): upserts only /format, /nexora and /notify in that guild.
+- `NEXORA_REGISTER_COMMANDS=true` (default): upserts /format, /nexora and /notify in that guild and /reach-us globally for bot DMs only.
 - `FORMAT_BANNER_URL`, `FORMAT_DIVIDER_URL`: optional approved HTTPS image assets (otherwise attach images in /format).
 - `NEXORA_BOT_BRIDGE_SECRET`: optional high-entropy secret of at least 32 characters, identical in Bot-Hosting and website Vercel. Required for /notify and the optional HTTP role bridge. Do not put it in GitHub.
 - `SERVER_PORT`: supplied by hosting. If the bridge secret is present, the bot starts an authenticated read-only HTTP listener. To use it from Vercel, activate the hosting HTTPS domain and set `NEXORA_BOT_BRIDGE_URL` on Vercel to its origin (no path). The website checks the bridge bot ID equals its Discord application ID. No public unauthenticated role data is served.
@@ -28,3 +28,11 @@ Existing Stripe webhook, Neon records, Resend emails, log channels, Verified Cli
 
 ## DM-only support tickets
 The gateway subscribes to DirectMessages with partial DM channels. Guild messages are ignored. The Discord Message Content privileged intent is not required for bot DMs. Keep the existing bot bridge secret configured in both deployments. Customers must belong to the Nexora server. Send the bot `ticket` for instructions, then `ticket general <description>` (categories: technical, billing, orders, partnerships, careers, general); ordinary DMs add text to the one open ticket, `status` reads recent replies, and `close` closes it. Staff must have the exact Founder/Executive Leadership role or NEXORA_SUPPORT_ROLE_IDS (configure identically on website and bot host): `staff queue`, `staff claim <uuid>`, `staff read <uuid>`, `staff reply <uuid> <message>`, `staff close <uuid>`. Optionally set NEXORA_SUPPORT_NOTIFY_IDS to comma-separated individual support user IDs for new-ticket DM alerts; roles are rechecked before each alert. No ticket channels or public conversation logs are created. Restart the deployed gateway from current main, verify direct message event delivery, and test with controlled client and staff accounts. Staff replies which cannot be delivered remain stored and visible via status while ticket is open.
+
+
+## Reach Us DM menu
+- `/reach-us [top-banner] [bottom-banner]` appears only in a direct message with Nexora Systems. The optional image attachments override that individual menu only. Default assets are bundled in assets/; no expiring attachment URLs are needed.
+- Send a DM (or ticket/help) for the same menu when no ticket is open. With an open ticket, ordinary text continues that conversation. The order choice links to the website; Technical Support, Billing & Refunds, Partnerships and General Inquiries take a private description via modal.
+- A ticket is not confirmed until the authenticated website support bridge successfully creates it. The prior DM staff queue/claim/read/reply/close workflow remains the authoritative access path. No server channel is created and no conversation is posted publicly.
+- A staff-only ticket category is not configured yet. Do not add channel creation or copy transcripts to Discord server channels until the category and access rules are confirmed.
+- Install/restart the existing Bot-Hosting deployment from this revision; global command registration may take time to appear. The website support database and shared bridge secret must be configured for actual ticket creation.

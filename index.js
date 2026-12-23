@@ -1,6 +1,6 @@
 'use strict';
 const {Client,GatewayIntentBits,Events,Partials}=require('discord.js');
-const {ids,token,snow}=require('./config'),commands=require('./commands'),{createBridge}=require('./bridge');
+const {ids,token,snow}=require('./config'),commands=require('./commands'),reach=require('./reach'),tickets=require('./tickets'),{createBridge}=require('./bridge');
 if(!token){console.error('Missing DISCORD_BOT_TOKEN. Set it in hosting Environment.');process.exit(1)}
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.DirectMessages],partials:[Partials.Channel]});
 let cache=null,bridge=null;
@@ -25,13 +25,14 @@ client.once(Events.ClientReady,async ready=>{
   for(const [name,id] of Object.entries(ids.logs)){
    try{const channel=await client.channels.fetch(id,{force:true});console.log(name+' logs: '+(channel?.guildId===d.id?'correct server':'WRONG SERVER'))}catch(e){console.warn(name+' logs unavailable: '+(e.code||'check access'))}
   }
-  if(String(process.env.NEXORA_REGISTER_COMMANDS||'true').toLowerCase()==='true'){await commands.register(client,d.id);console.log('Registered /format, /nexora and /notify in the verified guild.')}
+  if(String(process.env.NEXORA_REGISTER_COMMANDS||'true').toLowerCase()==='true'){await commands.register(client,d.id);await reach.register(client);console.log('Registered server commands and DM-only /reach-us.')}
  }catch(e){console.error('Nexora startup verification failed: '+(e.code?'Discord API code '+e.code:e.message));}
 });
-client.on(Events.MessageCreate,m=>{require('./tickets').handle(m,directory).catch(()=>console.error('Private ticket workflow unavailable.'))});
-client.on(Events.InteractionCreate,i=>{(async()=>{if(!await require('./loa').handle(i))await commands.handle(i,directory)})().catch(()=>console.error('Interaction failed; check command registration and permissions.'))});
+client.on(Events.MessageCreate,m=>{tickets.handle(m,directory).catch(()=>console.error('Private ticket workflow unavailable.'))});
+client.on(Events.InteractionCreate,i=>{(async()=>{if(await reach.handle(i,(m,category,body)=>tickets.openTicket(m,category,body,directory)))return;if(!await require('./loa').handle(i))await commands.handle(i,directory)})().catch(()=>console.error('Interaction failed; check command registration and permissions.'))});
 client.on(Events.GuildRoleCreate,()=>{cache=null});client.on(Events.GuildRoleDelete,()=>{cache=null});client.on(Events.GuildRoleUpdate,()=>{cache=null});
 client.on(Events.Error,()=>console.error('Discord client error; check hosting connectivity.'));
 function shutdown(){bridge?.close();client.destroy();process.exit(0)}
 process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 client.login(token).catch(e=>{console.error('Discord login failed: '+(e.code||'Check token and connectivity'));process.exit(1)});
+

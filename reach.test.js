@@ -1,0 +1,28 @@
+'use strict';
+const assert=require('node:assert/strict'),Module=require('node:module');
+const old=Module._load;
+Module._load=function(n,...args){return n==='discord.js'?{ChannelType:{DM:1}}:old.call(this,n,...args)};
+process.env.NEXORA_BOT_BRIDGE_SECRET='test-only-secret-that-is-not-a-real-secret';
+const reach=require('./reach'),tickets=require('./tickets');
+const user={id:'123456789012345678'},client={};
+const base={user,client,id:'123456789012345679',channel:{type:1},inGuild:()=>false,isChatInputCommand:()=>false,isStringSelectMenu:()=>false,isModalSubmit:()=>false};
+(async()=>{
+ const panel=reach.panel();
+ assert.equal(panel.flags,32768);assert.equal(panel.files.length,2);
+ const list=panel.components[0].components.at(-1).components[0];
+ assert.equal(list.options.length,5);assert.equal(list.options[0].label,'Make an Order');
+ assert.equal(reach.command.contexts[0],1);
+ let reply,modal,opened=0;
+ let i={...base,isStringSelectMenu:()=>true,customId:'nx:reach:select',values:['orders'],reply:async a=>reply=a};
+ assert(await reach.handle(i,()=>{throw Error('order must not open a ticket')}));
+ assert(reply.components[0].components[0].url.endsWith('/projects#new-order'));
+ i={...i,values:['technical'],showModal:async a=>modal=a};
+ await reach.handle(i,()=>{});assert.equal(modal.custom_id,'nx:reach:modal:technical');
+ i={...base,isModalSubmit:()=>true,customId:modal.custom_id,fields:{getTextInputValue:()=> 'A professional support description.'},deferReply:async()=>{},editReply:async a=>reply=a};
+ await reach.handle(i,async(m,c,b)=>{opened++;assert.equal(c,'technical');assert.equal(m.author.id,user.id);return 'ticket-reference';});assert.equal(opened,1);assert.match(reply.content,/ticket-reference/);
+ i={...i,inGuild:()=>true,reply:async a=>reply=a};await reach.handle(i,()=>{throw Error('no guild open')});assert.match(reply.content,/direct message/);
+ const msg={author:user,id:'123456789012345680',client,content:'Hello there',channel:{type:1,send:async v=>reply=v}};
+ global.fetch=async()=>({ok:false,status:404,json:async()=>({error:'No open ticket. Send ticket for instructions.'})});await tickets.handle(msg,async()=>{});assert.equal(reply.flags,32768);
+ global.fetch=async()=>({ok:true,json:async()=>({id:'active-ticket',assignee:null})});await tickets.handle({...msg,author:{id:'123456789012345681'}},async()=>{});assert.equal(reply.embeds[0].title,'Message received');
+ console.log('PASS: default assets, five choices, order link, modal, DM restriction, greeting menu, existing ticket reply');
+})().catch(e=>{console.error(e);process.exitCode=1});

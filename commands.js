@@ -74,7 +74,7 @@ async function handle(i,directory){
    return respond(buttons.length?'Sign in with this Discord account on the website.':'You do not have a staff panel role.',buttons.length?[linkRow(...buttons)]:[]);
   }
   if(sub==='loa'){if(!roles.staff(r))return respond('Staff role required.');return respond('Submit, review or cancel your own leave request on the website.',[linkRow(link('My LOA requests','/loa'),...(roles.founder(r)?[link('Founder review','/owner')]:[]))]);}
-  if(sub==='support')return respond('Open a direct message with Nexora Systems and send **ticket** to begin. All ticket messages are private. For refund requests use the Orders page.',[linkRow(link('Refund requests','/projects#refunds'))]);
+  if(sub==='support')return respond('Open a direct message with Nexora Systems and use **/reach-us** or send **ticket** to open the support menu. All ticket messages are private. For refund requests use the Orders page.',[linkRow(link('Refund requests','/projects#refunds'))]);
   if(sub==='orders')return respond('Sign in with your original Google account to view private orders.',[linkRow(link('My orders','/projects'))]);
   if(sub==='connect')return respond('Sign in with Google first, then authorize Discord before submitting a new project. This is optional and does not merge accounts.',[linkRow(link('Project builder','/builder'),link('Connect Discord','/api/auth?action=link&next=%2Fbuilder'))]);
  }catch(e){const message=e.message&&/^(Website|Founder|Executive|This command|Unable|Order|Notification|Selected|Discord|Invalid|Staff)/.test(e.message)?e.message.slice(0,500):'Unable to complete this action. Check your permissions and configuration.';await i.editReply({content:message,allowedMentions:mentions}).catch(()=>{})}
