@@ -8,6 +8,7 @@ const options=[
  {label:'Technical Support',value:'technical',description:'Development Team · existing service or technical issue',emoji:{id:'1576709367401549965',name:'support'}},
  {label:'Billing & Refunds',value:'billing',description:'Management · payments, subscriptions or refunds',emoji:{id:'1576709424695738448',name:'payment'}},
  {label:'Partnerships',value:'partnerships',description:'Management · partnerships and collaborations',emoji:{id:'1576698789174190222',name:'partnership'}},
+ {label:'Careers',value:'careers',description:'Operations Team · applications and career opportunities',emoji:{id:'1576713150516961300',name:'careers'}},
  {label:'General Inquiries',value:'general',description:'Operations Team · studio and service questions',emoji:{id:'1576713199376531607',name:'documents'}}
 ];
 const command={name:'reach-us',description:'Open your private Nexora Studios support menu',type:1,integration_types:[0],contexts:[1],options:[
@@ -81,7 +82,7 @@ async function handle(i,open,directory){
    const option=options.find(x=>x.value===i.values[0]);
    if(!option)throw Error('Invalid option');
    if(option.value==='orders')await i.user.send(orderReply());
-   else await i.user.send({content:'**'+option.label+' | Nexora Studios™**\nContinue privately by selecting the button below. Your description will not be posted in the server. Staff will never request passwords or sensitive credentials.',components:[{type:1,components:[{type:2,style:1,label:'Continue privately',custom_id:'nx:reach:start:'+option.value}]}],allowedMentions:mentions});
+   else await i.user.send({content:'**'+option.label+' | Nexora Studios™**\nContinue privately by selecting the button below. Your description will be visible only to authorized support staff in a private staff channel. Staff will never request passwords or sensitive credentials.',components:[{type:1,components:[{type:2,style:1,label:'Continue privately',custom_id:'nx:reach:start:'+option.value}]}],allowedMentions:mentions});
    await i.editReply({content:'Check your DMs from Nexora Systems to continue privately.',allowedMentions:mentions});
   }catch(e){await i.editReply({content:e.code===50007?'I could not DM you. Enable direct messages, or DM Nexora Systems and send ticket.':'Unable to open private support. DM Nexora Systems and send ticket.',allowedMentions:mentions}).catch(()=>{})}
   return true;
@@ -96,12 +97,12 @@ async function handle(i,open,directory){
    await i.showModal(modalFor(option));return true
   }
   const cat=i.customId.split(':').at(-1);
-  if(!['technical','billing','partnerships','general'].includes(cat)){await i.reply({content:'Invalid support category.',allowedMentions:mentions});return true}
+  if(!['technical','billing','partnerships','general','careers'].includes(cat)){await i.reply({content:'Invalid support category.',allowedMentions:mentions});return true}
   await i.deferReply();
   const body=i.fields.getTextInputValue('description').trim();
   if(body.length<20||body.length>1500){await i.editReply({content:'Enter a professional description of 20–1500 characters.',allowedMentions:mentions});return true}
   const id=await open({author:i.user,id:i.id,client:i.client},cat,body);
-  await i.editReply({content:'<:check:1576697921498521601> **Private ticket opened**\nReference: `'+id+'`\nContinue sending messages in this DM. Our team will reply here.\nSend `status` to view your ticket or `close` to close it.',components:cat==='billing'?[{type:1,components:[link('Refund requests','/projects#refunds')]}]:[],allowedMentions:mentions});
+  await i.editReply({content:'<:check:1576697921498521601> **Connected to Nexora Support**\nReference: `'+id+'`\nYour ticket is waiting to be claimed. Continue sending messages in this DM. Our team will reply here.\nSend `status` to view your ticket or `close` to close it.',components:cat==='billing'?[{type:1,components:[link('Refund requests','/projects#refunds')]}]:[],allowedMentions:mentions});
  }catch(e){
   const message=e.status===409?'You already have an open ticket. Continue sending messages in this DM.':e.status===403?'Support requires access to the official Nexora server. Contact us by email if you need help.' :'Private support is temporarily unavailable. No new ticket is confirmed. Please try again or email nexorastudioscreate@gmail.com.';
   if(i.deferred||i.replied)await i.editReply({content:message,allowedMentions:mentions}).catch(()=>{});else await i.reply({content:message,allowedMentions:mentions}).catch(()=>{});

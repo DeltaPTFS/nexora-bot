@@ -26,22 +26,58 @@ async function ticketChannels(client){
 }
 const topic=id=>'nexora-support:'+id;
 async function findChannel(channels,id){const all=await channels.fetch();return all.find(c=>c?.parentId===CATEGORY_ID&&c.type===ChannelType.GuildText&&c.topic===topic(id));}
-async function createStaffChannel(client,id,category){
+const color=0x0099ff;
+function attributed(user,title,body,fields=[]){
+ const embed={title,description:String(body||'').slice(0,1500),color,fields,footer:{text:'Nexora Studios™ · Private support'},timestamp:new Date().toISOString()};
+ if(user){embed.author={name:String(user.globalName||user.username||user.id).slice(0,256)};const avatar=user.displayAvatarURL?.();if(avatar)embed.author.icon_url=avatar;}
+ return embed;
+}
+function channelInfo(channel){
+ if(channel?.guildId!==ids.guild||channel.type!==ChannelType.GuildText||channel.parentId!==CATEGORY_ID)return null;
+ const id=channel.topic?.startsWith('nexora-support:')?channel.topic.slice(15):null;
+ const match=/^(ticket|closed)-([a-z]+)-([a-f0-9]{8})$/.exec(channel.name||'');
+ if(!uuid(id)||!match||!departments[match[2]]||match[3]!==id.slice(0,8))return null;
+ return {id,category:match[2],closed:match[1]==='closed'};
+}
+function assertPrivate(channel,category){
+ const info=channelInfo(channel);if(!info||info.category!==category)throw Error('Invalid ticket channel');
+ const list=channel.permissionOverwrites?.cache;
+ if(!list)throw Error('Cannot verify ticket permissions');
+ const permitted=new Set([...allowedRoles(category),ids.bot]);
+ if(!list.get(ids.guild)?.deny.has('ViewChannel'))throw Error('Ticket channel is not private');
+ for(const overwrite of list.values()){
+  if(overwrite.allow.has('ViewChannel')&&!permitted.has(overwrite.id))throw Error('Unexpected ticket access');
+ }
+ return info;
+}
+async function getStaffChannel(client,id,category){
+ if(!uuid(id))throw Error('Invalid ticket reference');
+ const channels=await ticketChannels(client), channel=await findChannel(channels,id);
+ if(!channel)return null;
+ const info=channelInfo(channel);if(!info|| (category&&info.category!==category))throw Error('Ticket channel mismatch');
+ assertPrivate(channel,info.category);return channel;
+}
+async function createStaffChannel(client,id,category,user,body){
  if(!uuid(id)||!departments[category]||category==='orders')throw Error('Invalid new support ticket');
  const channels=await ticketChannels(client);
  const existing=await findChannel(channels,id);
- if(existing)return existing.id;
+ if(existing){assertPrivate(existing,category);return existing.id;}
  const department=departments[category];
  const channel=await channels.create({name:'ticket-'+category+'-'+id.slice(0,8),type:ChannelType.GuildText,parent:CATEGORY_ID,topic:topic(id),permissionOverwrites:permissionOverwrites(category,client.user.id),reason:'Private Nexora support ticket'});
- // Do not copy any customer message, identity or personal data into the server.
- await channel.send({content:'## <:support:1576709367401549965> New private support ticket\n<@&'+department.role+'> — **'+department.label+'**\n> **Category:** '+category+'\n> **Ticket reference:** `'+id+'`\n\nClaim and respond in a DM with Nexora Systems:\n`staff claim '+id+'`\n`staff read '+id+'`\n`staff reply '+id+' <message>`\n`staff close '+id+'`\n\nAll customer correspondence stays in DMs. Never ask for passwords or sensitive credentials.',allowedMentions:{parse:[],roles:[department.role]}});
+ assertPrivate(channel,category);
+ await channel.send({content:'<@&'+department.role+'> — **'+department.label+'**',embeds:[attributed(user,'🎫 New support ticket',body||'New request.',[{name:'Customer',value:user?'`'+user.id+'`':'Unknown',inline:true},{name:'Department',value:department.label,inline:true},{name:'Ticket reference',value:'`'+id+'`'},{name:'Status',value:'Awaiting claim'},{name:'Staff controls',value:'`/claim` · `/reply` · `/format` · `/close`'}])],allowedMentions:{parse:[],roles:[department.role]}});
  return channel.id;
+}
+async function mirror(client,id,category,embed){
+ const channel=await getStaffChannel(client,id,category);
+ if(!channel)throw Error('Staff channel missing');
+ await channel.send({embeds:[embed],allowedMentions:{parse:[]}});
 }
 async function closeStaffChannel(client,id){
  if(!uuid(id))return;
- const channels=await ticketChannels(client),channel=await findChannel(channels,id);
+ const channel=await getStaffChannel(client,id);
  if(!channel)return;
  await channel.send({content:'<:check:1576697921498521601> **Ticket closed.** Customer correspondence remains private.',allowedMentions:{parse:[]}});
  if(channel.name.startsWith('ticket-'))await channel.setName('closed-'+channel.name.slice(7),'Ticket closed; retain staff-only record');
 }
-module.exports={CATEGORY_ID,departments,allowedRoles,permissionOverwrites,createStaffChannel,closeStaffChannel,verifyCategory:async client=>{await ticketChannels(client);return CATEGORY_ID}};
+module.exports={attributed,channelInfo,assertPrivate,getStaffChannel,mirror,CATEGORY_ID,departments,allowedRoles,permissionOverwrites,createStaffChannel,closeStaffChannel,verifyCategory:async client=>{await ticketChannels(client);return CATEGORY_ID}};

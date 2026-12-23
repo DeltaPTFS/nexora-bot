@@ -10,7 +10,7 @@ const base={user,client,id:'123456789012345679',channel:{type:1},inGuild:()=>fal
  const panel=reach.panel();
  assert.equal(panel.flags,32768);assert.equal(panel.files.length,2);
  const list=panel.components.at(-1).components[0];
- assert.equal(list.options.length,5);assert.equal(list.options[0].label,'Make an Order');
+ assert.equal(list.options.length,6);assert.equal(list.options[0].label,'Make an Order');assert(list.options.some(o=>o.value==='careers'));
  assert.equal(reach.command.contexts[0],1);
  const mobile={url:'https://cdn.discordapp.com/attachments/123/456/mobile.PNG?ex=1',name:'mobile.PNG',size:100};
  const custom=reach.panel(mobile,null);assert.equal(custom.files.length,1);assert.equal(custom.components[0].items[0].media.url,mobile.url);
@@ -43,8 +43,9 @@ const base={user,client,id:'123456789012345679',channel:{type:1},inGuild:()=>fal
  await reach.handle({...publicSelect,user:{...user,send:async()=>{throw Object.assign(Error('DM disabled'),{code:50007})}}},()=>{});assert.match(reply.content,/Enable direct messages/);
  const msg={author:user,id:'123456789012345680',client,content:'Hello there',channel:{type:1,send:async v=>reply=v}};
  global.fetch=async()=>({ok:false,status:404,json:async()=>({error:'No open ticket. Send ticket for instructions.'})});await tickets.handle(msg,async()=>{});assert.equal(reply.flags,32768);
- global.fetch=async()=>({ok:true,json:async()=>({id:'active-ticket',assignee:null})});await tickets.handle({...msg,author:{id:'123456789012345681'}},async()=>{});assert.equal(reply.embeds[0].title,'Message received');
- console.log('PASS: default assets, five choices, order link, modal, DM restriction, greeting menu, existing ticket reply');
+ global.fetch=async()=>({ok:true,json:async()=>({id:'active-ticket',assignee:null,saved:false})});await tickets.handle({...msg,author:{id:'123456789012345681'}},async()=>{});assert.equal(reply.embeds[0].title,'Message received');
+ console.log('PASS: default assets, six choices, order link, modal, DM restriction, greeting menu, existing ticket reply');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 
 

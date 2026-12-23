@@ -21,7 +21,7 @@ async function openTicket(m,category,body,directory){
  if(category==='orders'){const e=Error('Development orders must be submitted through '+site+'/projects');e.status=400;throw e}
  if(!routing.departments[category]){const e=Error('Choose a supported department.');e.status=400;throw e}
  const result=await call(m,'open',{category,body});
- try{await routing.createStaffChannel(m.client,result.id,category)}catch(e){console.warn('Private staff channel unavailable; ticket is saved in the support queue:',e.code||e.status||e.name)}
+ try{await routing.createStaffChannel(m.client,result.id,category,m.author,body)}catch(e){console.warn('Private staff channel unavailable; ticket is saved in the support queue:',e.code||e.status||e.name)}
  try{await notifyNew(m,result.id,category,directory)}catch{console.warn('Private ticket staff notification unavailable.')}
  return result.id;
 }
@@ -38,7 +38,7 @@ async function handle(m,directory){
  if(/^staff$/i.test(content)||/^staff help$/i.test(content))return m.channel.send({content:staffHelp,allowedMentions:mentions});
  try{
   const opened=content.match(/^ticket\s+(\S+)\s+([\s\S]+)$/i);
-  if(opened){const category=opened[1].toLowerCase();const id=await openTicket(m,category,opened[2],directory);await respond('Ticket opened','Your private ticket ID: '+id+'\nCategory: '+category+'\nSend any additional information here; our support team will respond in this DM.');return}
+  if(opened){const category=opened[1].toLowerCase();const id=await openTicket(m,category,opened[2],directory);await respond('Connected to Nexora Support','Your private ticket ID: '+id+'\nCategory: '+category+'\nAwaiting staff claim. Send any additional information here; our support team will respond in this DM.');return}
   if(/^status$/i.test(content)){const r=await call(m,'status');return respond('Your ticket · '+r.ticket.status,'ID: '+r.ticket.id+'\nCategory: '+r.ticket.category+'\n\n'+transcript(r.messages))}
   if(/^close$/i.test(content)){const r=await call(m,'close_mine');await closeNotice(m.client,r.id);return respond('Ticket closed','Your support request was closed. Send ticket to open a new request.')}
   if(/^staff\s/i.test(content)){
@@ -46,13 +46,13 @@ async function handle(m,directory){
    const action=cmd[1].toLowerCase(),id=cmd[2];if(action==='queue'){const r=await call(m,'queue');return respond('Support queue',r.tickets.map(t=>t.category+' · '+t.status+'\n'+t.id).join('\n\n')||'No open tickets.')}
    const r=await call(m,action,{id,...(action==='reply'?{body:cmd[3]}:{})});
    if(action==='read')return respond('Ticket · '+r.ticket.category,transcript(r.messages));
-   if(action==='claim'){const delivered=await dm(m.client,r.recipient,'Support ticket claimed','A Nexora support team member has taken your ticket. Continue the conversation here.');return respond('Ticket claimed','ID: '+id+'\nSend staff read '+id+' to view the conversation. Customer DM '+(delivered?'sent.':'unavailable.'))}
-   if(action==='reply'){const delivered=await dm(m.client,r.recipient,'Nexora support reply',r.body);if(delivered){try{await call(m,'delivered',{id,deliveryId:r.messageId})}catch{}}return respond('Reply recorded',delivered?'Your reply was delivered in a private DM.':'Direct message failed. The reply is saved and the customer can send status to read it.')}
+   if(action==='claim'){const delivered=await dm(m.client,r.recipient,'Support ticket claimed','A Nexora support team member has taken your ticket. Continue the conversation here.');try{await routing.mirror(m.client,id,r.category,routing.attributed(m.author,'Ticket claimed','Claimed by the staff member above.'))}catch{}return respond('Ticket claimed','ID: '+id+'\nSend staff read '+id+' to view the conversation. Customer DM '+(delivered?'sent.':'unavailable.'))}
+   if(action==='reply'){const delivered=await dm(m.client,r.recipient,'Nexora support reply',r.body);if(delivered){try{await call(m,'delivered',{id,deliveryId:r.messageId})}catch{}}try{await routing.mirror(m.client,id,r.category,routing.attributed(m.author,'Support Reply Record',r.body,[{name:'Delivery',value:delivered?'Sent privately':'Saved; DM unavailable'}]))}catch{}return respond('Reply recorded',delivered?'Your reply was delivered in a private DM.':'Direct message failed. The reply is saved and the customer can send status to read it.')}
    if(action==='close'){await closeNotice(m.client,r.id);const delivered=await dm(m.client,r.recipient,'Ticket closed','Your support ticket was closed by our team. Send ticket if you still need assistance.');return respond('Ticket closed',delivered?'Customer notified privately.':'Customer DM unavailable.')}
   }
-  const r=await call(m,'message',{body:content});await respond('Message received','Saved to your ticket. Our support team can respond here.');if(r.assignee&&r.assignee!==m.author.id){try{const d=await directory(),mem=await m.client.rest.get('/guilds/'+d.id+'/members/'+r.assignee);const allowed=routing.allowedRoles(r.category);if(mem.roles?.some(x=>allowed.includes(x)))await dm(m.client,r.assignee,'Ticket update','A customer updated ticket '+r.id+'. Send staff read '+r.id+' to review.');}catch{}}
+  const r=await call(m,'message',{body:content});if(r.saved===true){try{await routing.mirror(m.client,r.id,r.category,routing.attributed(m.author,'Customer reply',content));}catch(e){console.warn('Customer reply saved; staff channel mirror unavailable:',e.code||e.name)}}await respond('Message received','Saved to your ticket. Our support team can respond here.');if(r.assignee&&r.assignee!==m.author.id){try{const d=await directory(),mem=await m.client.rest.get('/guilds/'+d.id+'/members/'+r.assignee);const allowed=routing.allowedRoles(r.category);if(mem.roles?.some(x=>allowed.includes(x)))await dm(m.client,r.assignee,'Ticket update','A customer updated ticket '+r.id+'. Send staff read '+r.id+' to review.');}catch{}}
  }catch(e){if(e.status===404&&e.message.startsWith('No open ticket'))return m.channel.send(reach.panel()).catch(()=>{});if(!e.status||e.status===503||e.status===403){return m.channel.send(reach.panel(undefined,undefined,'Your message was not confirmed as saved. If support is unavailable, contact us by email.')).catch(()=>{});}await respond('Support update',String(e.message||'Unable to complete request').slice(0,500)).catch(()=>{})}
 }
-module.exports={handle,openTicket};
+module.exports={handle,openTicket,call,dm,closeNotice};
 
 

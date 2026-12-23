@@ -16,7 +16,7 @@ async function directory(force=false){
 }
 client.once(Events.ClientReady,async ready=>{
  console.log('Nexora Systems connected as '+ready.user.tag+' ('+ready.user.id+')');
- console.log('Nexora Reach Us registration build 2026-12-23-r3; target guild '+ids.guild);
+ console.log('Nexora Reach Us registration build 2026-12-23-r5; target guild '+ids.guild);
  if(ready.user.id!==ids.bot){console.error('Wrong Discord application token. Expected bot '+ids.bot+'; command registration stopped.');client.destroy();process.exitCode=1;return;}
  bridge=createBridge(client,directory);
  const registerEnabled=String(process.env.NEXORA_REGISTER_COMMANDS||'true').toLowerCase()==='true';
@@ -40,11 +40,11 @@ client.once(Events.ClientReady,async ready=>{
   for(const [name,id] of Object.entries(ids.logs)){
    try{const channel=await client.channels.fetch(id,{force:true});console.log(name+' logs: '+(channel?.guildId===d.id?'correct server':'WRONG SERVER'))}catch(e){console.warn(name+' logs unavailable: '+(e.code||'check access'))}
   }
-  if(registerEnabled){if(d.id!==ids.guild)throw Error('Verified log guild does not match expected guild');await commands.register(client,d.id);console.log('Registered other server commands.')}
+  if(registerEnabled){if(d.id!==ids.guild)throw Error('Verified log guild does not match expected guild');await commands.register(client,d.id);console.log('Registered staff ticket commands: /claim /reply /format /close and other server commands.')}
  }catch(e){console.error('Nexora startup verification failed: '+(e.code?'Discord API code '+e.code:e.message));}
 });
 client.on(Events.MessageCreate,m=>{tickets.handle(m,directory).catch(()=>console.error('Private ticket workflow unavailable.'))});
-client.on(Events.InteractionCreate,i=>{(async()=>{if(await reach.handle(i,(m,category,body)=>tickets.openTicket(m,category,body,directory),directory))return;if(!await require('./loa').handle(i))await commands.handle(i,directory)})().catch(()=>console.error('Interaction failed; check command registration and permissions.'))});
+client.on(Events.InteractionCreate,i=>{(async()=>{if(await reach.handle(i,(m,category,body)=>tickets.openTicket(m,category,body,directory),directory))return;if(await require('./ticket-commands').handle(i))return;if(!await require('./loa').handle(i))await commands.handle(i,directory)})().catch(()=>console.error('Interaction failed; check command registration and permissions.'))});
 client.on(Events.GuildRoleCreate,()=>{cache=null});client.on(Events.GuildRoleDelete,()=>{cache=null});client.on(Events.GuildRoleUpdate,()=>{cache=null});
 client.on(Events.Error,()=>console.error('Discord client error; check hosting connectivity.'));
 function shutdown(){bridge?.close();client.destroy();process.exit(0)}

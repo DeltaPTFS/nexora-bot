@@ -3,7 +3,9 @@ const crypto=require('node:crypto');
 const {ids,roles,site,secret}=require('./config');
 const {command:format,formats,build,hasFormatRole}=require('./formats');
 const eventChoices=[['Order received','requested'],['Quote approved','approved'],['Payment confirmed','paid'],['Order claimed','claimed'],['Order in progress','in_progress'],['Order complete','ready'],['Order declined','declined'],['General update','update'],['Additional information requested','information'],['Customer action required','action_required'],['Timeline or scheduling update','timeline'],['Delay or issue notification','delay'],['Project milestone update','milestone'],['Revision or feedback request','revision'],['Delivery or handover details','delivery'],['Customer support follow-up','follow_up']].map(([name,value])=>({name,value}));
-const defs=[format,{name:'nexora',description:'Nexora Studios account and staff tools',type:1,options:[
+const ticketCommands=require('./ticket-commands');
+const ticketFormat={...format,default_member_permissions:null,options:format.options.map(x=>x.name==='template'?{...x,choices:[...x.choices,...Object.entries(ticketCommands.templates).map(([value,f])=>({name:f.name,value}))]}:x)};
+const defs=[ticketFormat,...ticketCommands.defs,{name:'nexora',description:'Nexora Studios account and staff tools',type:1,options:[
  {type:1,name:'panel',description:'Open your authorized website panels'},
  {type:1,name:'roles',description:'Founder only: view current server roles'},
  {type:1,name:'status',description:'Founder only: bot connection status'},
