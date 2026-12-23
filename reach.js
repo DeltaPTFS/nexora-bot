@@ -5,10 +5,10 @@ const {site,ids}=require('./config');
 const mentions={parse:[]};
 const options=[
  {label:'Make an Order',value:'orders',description:'Start a project in our Orders workspace',emoji:{id:'1576709193275154632',name:'store'}},
- {label:'Technical Support',value:'technical',description:'Get help with an existing service or issue',emoji:{id:'1576709367401549965',name:'support'}},
- {label:'Billing & Refunds',value:'billing',description:'Ask about payments, subscriptions or refunds',emoji:{id:'1576709424695738448',name:'payment'}},
- {label:'Partnerships',value:'partnerships',description:'Discuss business opportunities and collaborations',emoji:{id:'1576698789174190222',name:'partnership'}},
- {label:'General Inquiries',value:'general',description:'Ask questions about Nexora Studios',emoji:{id:'1576713199376531607',name:'documents'}}
+ {label:'Technical Support',value:'technical',description:'Development Team · existing service or technical issue',emoji:{id:'1576709367401549965',name:'support'}},
+ {label:'Billing & Refunds',value:'billing',description:'Management · payments, subscriptions or refunds',emoji:{id:'1576709424695738448',name:'payment'}},
+ {label:'Partnerships',value:'partnerships',description:'Management · partnerships and collaborations',emoji:{id:'1576698789174190222',name:'partnership'}},
+ {label:'General Inquiries',value:'general',description:'Operations Team · studio and service questions',emoji:{id:'1576713199376531607',name:'documents'}}
 ];
 const command={name:'reach-us',description:'Open your private Nexora Studios support menu',type:1,integration_types:[0],contexts:[1],options:[
  {type:11,name:'top-banner',description:'Optional image for the top of this private menu'},
@@ -41,7 +41,7 @@ function panel(top,bottom,notice,publicPanel=false){
   gallery(first,'Nexora Studios — Building Beyond Boundaries'),
   text('## <:support:1576709367401549965> Reach Us | Nexora Studios™\nHave a question or need assistance? Choose the appropriate department below.'),
   text('> <:bot:1576699841545764998> **Discord — Preferred Contact Method**\n> '+(publicPanel?'Select a department below and Nexora Systems will message you privately.':'Our support team assists you privately through this DM.')+'\n\n> <:documents:1576713199376531607> **Email — Formal Correspondence**\n> nexorastudioscreate@gmail.com\n\n> <:store:1576709193275154632> **[Website — Orders & Billing]('+site+'/projects)**\n> Submit orders, track progress and request refunds.'),
-  text('Please do not share passwords, payment card details or credentials. Ticket conversations are stored for authorized support staff.'+(notice?'\n\n**Support status:** '+notice:'')),
+  text('<:security:1576699972324430026> **Security Notice**\nNexora Studios staff will never ask for your password, authentication codes, payment card details, tokens, or other sensitive information unrelated to this server. Never share these details, even with someone claiming to be staff. Ticket conversations are stored for authorized support staff.'+(notice?'\n\n**Support status:** '+notice:'')),
   gallery(last,'Nexora blue divider'),
   {type:1,components:[{type:3,custom_id:'nx:reach:select',placeholder:'Select how we can assist you',min_values:1,max_values:1,options}]}
  ]};
@@ -81,7 +81,7 @@ async function handle(i,open,directory){
    const option=options.find(x=>x.value===i.values[0]);
    if(!option)throw Error('Invalid option');
    if(option.value==='orders')await i.user.send(orderReply());
-   else await i.user.send({content:'**'+option.label+' | Nexora Studios™**\nContinue privately by selecting the button below. Your description will not be posted in the server.',components:[{type:1,components:[{type:2,style:1,label:'Continue privately',custom_id:'nx:reach:start:'+option.value}]}],allowedMentions:mentions});
+   else await i.user.send({content:'**'+option.label+' | Nexora Studios™**\nContinue privately by selecting the button below. Your description will not be posted in the server. Staff will never request passwords or sensitive credentials.',components:[{type:1,components:[{type:2,style:1,label:'Continue privately',custom_id:'nx:reach:start:'+option.value}]}],allowedMentions:mentions});
    await i.editReply({content:'Check your DMs from Nexora Systems to continue privately.',allowedMentions:mentions});
   }catch(e){await i.editReply({content:e.code===50007?'I could not DM you. Enable direct messages, or DM Nexora Systems and send ticket.':'Unable to open private support. DM Nexora Systems and send ticket.',allowedMentions:mentions}).catch(()=>{})}
   return true;
@@ -109,6 +109,7 @@ async function handle(i,open,directory){
  return true;
 }
 module.exports={command,options,panel,register,registerGuild,handle};
+
 
 
 

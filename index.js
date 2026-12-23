@@ -31,6 +31,7 @@ client.once(Events.ClientReady,async ready=>{
   }catch(e){console.error('Guild /reach-us registration failed: '+(e.code||e.status||e.name)+'; '+String(e.message||'').slice(0,160))}
   try{await reach.register(client);console.log('Registered global /reach-us for bot DMs.')}catch(e){console.error('Global /reach-us registration failed: '+(e.code||e.status||e.name))}
  }else console.log('Command registration disabled by NEXORA_REGISTER_COMMANDS.');
+ try{console.log('Verified private ticket category: '+await require('./ticket-routing').verifyCategory(client))}catch(e){console.warn('Ticket category not accessible:',e.code||e.status||e.message)}
  try{
   const d=await directory(true);console.log('Verified server ID: '+d.id);
   if(process.env.DISCORD_GUILD_ID&&process.env.DISCORD_GUILD_ID.trim()!==d.id)console.warn('DISCORD_GUILD_ID mismatch. Use verified server ID above in Vercel and hosting.');
@@ -49,6 +50,7 @@ client.on(Events.Error,()=>console.error('Discord client error; check hosting co
 function shutdown(){bridge?.close();client.destroy();process.exit(0)}
 process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 client.login(token).catch(e=>{console.error('Discord login failed: '+(e.code||'Check token and connectivity'));process.exit(1)});
+
 
 
 

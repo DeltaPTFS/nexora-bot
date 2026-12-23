@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('node:assert/strict'),Module=require('node:module'),original=Module._load;
+Module._load=function(n,...a){return n==='discord.js'?{ChannelType:{GuildText:0,GuildCategory:4}}:original.call(this,n,...a)};
+const routing=require('./ticket-routing'),{ids}=require('./config');
+(async()=>{
+ assert.equal(routing.CATEGORY_ID,'1585397353878134804');
+ assert.equal(routing.departments.general.role,'1575712283819245618');
+ assert.equal(routing.departments.billing.role,'1575710149950177341');
+ assert.equal(routing.departments.partnerships.role,routing.departments.billing.role);
+ assert.equal(routing.departments.technical.role,'1575711781945475183');
+ const id='12345678-1234-1234-1234-123456789abc';let created,posted,renamed,found;
+ const channel={id:'ticket-channel',name:'ticket-general-'+id.slice(0,8),type:0,parentId:routing.CATEGORY_ID,topic:'nexora-support:'+id,send:async v=>posted=v,setName:async name=>renamed=name};
+ const channels={fetch:async()=>found?[channel]:[],create:async data=>{created=data;found=true;return channel}};
+ const client={user:{id:ids.bot},channels:{fetch:async()=>({guildId:ids.guild,type:4,guild:{channels}})}};
+ assert.equal(await routing.createStaffChannel(client,id,'general'),'ticket-channel');
+ assert.deepEqual(created.permissionOverwrites[0],{id:ids.guild,type:0,deny:['ViewChannel']});
+ assert.deepEqual(created.permissionOverwrites.slice(1).map(x=>x.id),[ids.founder,ids.executive,routing.departments.general.role,ids.bot]);
+ assert.equal(created.parent,routing.CATEGORY_ID);assert.deepEqual(posted.allowedMentions.roles,[routing.departments.general.role]);
+ assert.equal(await routing.createStaffChannel(client,id,'general'),'ticket-channel');
+ await routing.closeStaffChannel(client,id);assert.match(renamed,/^closed-/);
+ await assert.rejects(routing.createStaffChannel(client,id,'orders'));
+ await assert.rejects(routing.createStaffChannel({...client,channels:{fetch:async()=>({guildId:'wrong',type:4})}},id,'general'));
+ console.log('PASS: department-only permissions, staff category, role ping, duplicate check, closed reference, website-only orders');
+})().catch(e=>{console.error(e);process.exitCode=1});
