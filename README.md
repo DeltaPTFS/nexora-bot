@@ -6,7 +6,7 @@ Node.js 22+ gateway bot for Nexora Studios. Use the existing Discord application
 - Start: `npm install` then `npm start`; Bot-Hosting startup file `index.js`. Node 24 is supported.
 - Set `DISCORD_BOT_TOKEN` as a secret. Keep it out of source, screenshots and logs.
 - `DISCORD_GUILD_ID`: use the actual server ID printed in the private console. The known Order Logs channel and exact Founder role must belong to that guild.
-- `NEXORA_REGISTER_COMMANDS=true` (default): upserts /format, /nexora and /notify in that guild and /reach-us globally for bot DMs plus a DM-only launcher in the verified guild.
+- `NEXORA_REGISTER_COMMANDS=true` (default): upserts /format, /nexora and /notify in that guild and /reach-us globally for bot DMs plus a public support-menu publisher in the verified guild.
 - `FORMAT_BANNER_URL`, `FORMAT_DIVIDER_URL`: optional approved HTTPS image assets (otherwise attach images in /format).
 - `NEXORA_BOT_BRIDGE_SECRET`: optional high-entropy secret of at least 32 characters, identical in Bot-Hosting and website Vercel. Required for /notify and the optional HTTP role bridge. Do not put it in GitHub.
 - `SERVER_PORT`: supplied by hosting. If the bridge secret is present, the bot starts an authenticated read-only HTTP listener. To use it from Vercel, activate the hosting HTTPS domain and set `NEXORA_BOT_BRIDGE_URL` on Vercel to its origin (no path). The website checks the bridge bot ID equals its Discord application ID. No public unauthenticated role data is served.
@@ -31,7 +31,7 @@ The gateway subscribes to DirectMessages with partial DM channels. Guild message
 
 
 ## Reach Us DM menu
-- `/reach-us [top-banner] [bottom-banner]` opens the menu in a direct message with Nexora Systems. In the verified server it sends the panel privately to the invoking user, with an ephemeral acknowledgment. The optional image attachments override that individual menu only. Default assets are bundled in assets/; no expiring attachment URLs are needed.
+- `/reach-us [top-banner] [bottom-banner]` opens the menu in a direct message with Nexora Systems. In the verified server, the owner, Founder or Executive Leadership can publish the unboxed panel in #reach-us. Its dropdown sends the selected option to the customer in DMs; support descriptions are accepted only there. Set optional NEXORA_REACH_CHANNEL_ID to the exact channel ID to avoid relying on the channel name. The optional image attachments override that individual menu only. Default assets are bundled in assets/; no expiring attachment URLs are needed.
 - Send a DM (or ticket/help) for the same menu when no ticket is open. With an open ticket, ordinary text continues that conversation. The order choice links to the website; Technical Support, Billing & Refunds, Partnerships and General Inquiries take a private description via modal.
 - A ticket is not confirmed until the authenticated website support bridge successfully creates it. The prior DM staff queue/claim/read/reply/close workflow remains the authoritative access path. No server channel is created and no conversation is posted publicly.
 - A staff-only ticket category is not configured yet. Do not add channel creation or copy transcripts to Discord server channels until the category and access rules are confirmed.
@@ -40,3 +40,4 @@ The gateway subscribes to DirectMessages with partial DM channels. Guild message
 
 
 For registration troubleshooting: startup announces build 2026-12-23-r3 and checks the expected Nexora bot ID 1575725472220708944. It registers /reach-us directly in guild 1563974834831097906 before the order logs and role checks, then verifies the command appears in the Discord REST list. Look for VERIFIED /reach-us guild command. If the build marker is absent, the host is running older files. If registration is disabled, set NEXORA_REGISTER_COMMANDS=true. If the Discord API rejects registration, retain the exact code and check the app installation/permissions.
+
