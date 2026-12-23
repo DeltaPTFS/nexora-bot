@@ -36,11 +36,26 @@ function panel(top,bottom,notice){
 }
 const link=(label,route)=>({type:2,style:5,label,url:site+route});
 async function register(client){await client.rest.post('/applications/'+client.user.id+'/commands',{body:command})}
-async function handle(i,open){
+async function registerGuild(client,guildId){const {contexts,integration_types,...guildCommand}=command;return client.rest.post('/applications/'+client.user.id+'/guilds/'+guildId+'/commands',{body:guildCommand})}
+async function handle(i,open,directory){
  const cmd=i.isChatInputCommand()&&i.commandName==='reach-us';
  const menu=i.isStringSelectMenu()&&i.customId==='nx:reach:select';
  const modal=i.isModalSubmit()&&i.customId.startsWith('nx:reach:modal:');
  if(!cmd&&!menu&&!modal)return false;
+ if(cmd&&i.inGuild()){
+  await i.deferReply({flags:64});
+  try{
+   const d=await directory();
+   if(i.guildId!==d.id){await i.editReply({content:'This command is restricted to the official Nexora server.',allowedMentions:mentions});return true}
+   const payload=panel(i.options.getAttachment('top-banner'),i.options.getAttachment('bottom-banner'));
+   await i.user.send(payload);
+   await i.editReply({content:'Your private Reach Us menu has been sent to your DMs. No ticket information is shared here.',allowedMentions:mentions});
+  }catch(e){
+   const message=e.code===50007?'I could not DM you. Enable direct messages from server members, then try again, or DM Nexora Systems directly.':e.message?.startsWith('Please attach')?e.message:'Unable to send the private menu. DM Nexora Systems and send ticket to try again.';
+   await i.editReply({content:message,allowedMentions:mentions}).catch(()=>{});
+  }
+  return true;
+ }
  if(!isDM(i)){await i.reply({content:'For privacy, use this menu in a direct message with Nexora Systems.',...(i.inGuild()?{flags:64}:{}),allowedMentions:mentions});return true}
  try{
   if(cmd){await i.deferReply();await i.editReply(panel(i.options.getAttachment('top-banner'),i.options.getAttachment('bottom-banner')));return true}
@@ -63,4 +78,5 @@ async function handle(i,open){
  }
  return true;
 }
-module.exports={command,options,panel,register,handle};
+module.exports={command,options,panel,register,registerGuild,handle};
+
