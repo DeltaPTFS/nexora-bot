@@ -1,7 +1,7 @@
 'use strict';
 const path=require('node:path');
 const {ChannelType}=require('discord.js');
-const {site}=require('./config');
+const {site,ids}=require('./config');
 const mentions={parse:[]};
 const options=[
  {label:'Make an Order',value:'orders',description:'Start a project in our Orders workspace',emoji:{id:'1576709193275154632',name:'store'}},
@@ -45,8 +45,7 @@ async function handle(i,open,directory){
  if(cmd&&i.inGuild()){
   await i.deferReply({flags:64});
   try{
-   const d=await directory();
-   if(i.guildId!==d.id){await i.editReply({content:'This command is restricted to the official Nexora server.',allowedMentions:mentions});return true}
+   if(i.guildId!==ids.guild){await i.editReply({content:'This command is restricted to the official Nexora server.',allowedMentions:mentions});return true}
    const payload=panel(i.options.getAttachment('top-banner'),i.options.getAttachment('bottom-banner'));
    await i.user.send(payload);
    await i.editReply({content:'Your private Reach Us menu has been sent to your DMs. No ticket information is shared here.',allowedMentions:mentions});
@@ -79,4 +78,5 @@ async function handle(i,open,directory){
  return true;
 }
 module.exports={command,options,panel,register,registerGuild,handle};
+
 

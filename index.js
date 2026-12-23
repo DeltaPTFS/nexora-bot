@@ -16,9 +16,21 @@ async function directory(force=false){
 }
 client.once(Events.ClientReady,async ready=>{
  console.log('Nexora Systems connected as '+ready.user.tag+' ('+ready.user.id+')');
+ console.log('Nexora Reach Us registration build 2026-12-23-r3; target guild '+ids.guild);
+ if(ready.user.id!==ids.bot){console.error('Wrong Discord application token. Expected bot '+ids.bot+'; command registration stopped.');client.destroy();process.exitCode=1;return;}
  bridge=createBridge(client,directory);
  const registerEnabled=String(process.env.NEXORA_REGISTER_COMMANDS||'true').toLowerCase()==='true';
- if(registerEnabled){try{await reach.register(client);console.log('Registered global /reach-us for bot DMs.')}catch(e){console.error('Global /reach-us registration failed: '+(e.code||e.status||e.name))}}else console.log('Command registration disabled by NEXORA_REGISTER_COMMANDS.');
+ if(registerEnabled){
+  // The owner-confirmed guild does not depend on order-log or role lookup availability.
+  try{
+   const created=await reach.registerGuild(client,ids.guild);
+   const registered=await client.rest.get('/applications/'+ready.user.id+'/guilds/'+ids.guild+'/commands');
+   const found=registered.find(x=>x.name==='reach-us'&&x.id===created.id);
+   if(!found)throw Error('Command not found after registration');
+   console.log('VERIFIED /reach-us guild command: '+found.id+' on '+ids.guild);
+  }catch(e){console.error('Guild /reach-us registration failed: '+(e.code||e.status||e.name)+'; '+String(e.message||'').slice(0,160))}
+  try{await reach.register(client);console.log('Registered global /reach-us for bot DMs.')}catch(e){console.error('Global /reach-us registration failed: '+(e.code||e.status||e.name))}
+ }else console.log('Command registration disabled by NEXORA_REGISTER_COMMANDS.');
  try{
   const d=await directory(true);console.log('Verified server ID: '+d.id);
   if(process.env.DISCORD_GUILD_ID&&process.env.DISCORD_GUILD_ID.trim()!==d.id)console.warn('DISCORD_GUILD_ID mismatch. Use verified server ID above in Vercel and hosting.');
@@ -27,7 +39,7 @@ client.once(Events.ClientReady,async ready=>{
   for(const [name,id] of Object.entries(ids.logs)){
    try{const channel=await client.channels.fetch(id,{force:true});console.log(name+' logs: '+(channel?.guildId===d.id?'correct server':'WRONG SERVER'))}catch(e){console.warn(name+' logs unavailable: '+(e.code||'check access'))}
   }
-  if(registerEnabled){try{await reach.registerGuild(client,d.id);console.log('Registered server /reach-us DM launcher.')}catch(e){console.error('Guild /reach-us registration failed: '+(e.code||e.status||e.name))}await commands.register(client,d.id);console.log('Registered other server commands.')}
+  if(registerEnabled){if(d.id!==ids.guild)throw Error('Verified log guild does not match expected guild');await commands.register(client,d.id);console.log('Registered other server commands.')}
  }catch(e){console.error('Nexora startup verification failed: '+(e.code?'Discord API code '+e.code:e.message));}
 });
 client.on(Events.MessageCreate,m=>{tickets.handle(m,directory).catch(()=>console.error('Private ticket workflow unavailable.'))});
@@ -37,5 +49,6 @@ client.on(Events.Error,()=>console.error('Discord client error; check hosting co
 function shutdown(){bridge?.close();client.destroy();process.exit(0)}
 process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 client.login(token).catch(e=>{console.error('Discord login failed: '+(e.code||'Check token and connectivity'));process.exit(1)});
+
 
 

@@ -37,3 +37,6 @@ The gateway subscribes to DirectMessages with partial DM channels. Guild message
 - A staff-only ticket category is not configured yet. Do not add channel creation or copy transcripts to Discord server channels until the category and access rules are confirmed.
 - Install/restart the existing Bot-Hosting deployment from this revision; global command registration may take time to appear. Server startup prints separate results for global and guild registration; check those logs. Restarting an old local copy is not an update; first pull/reinstall the latest main revision without deleting your hosting secrets. The website support database and shared bridge secret must be configured for actual ticket creation.
 
+
+
+For registration troubleshooting: startup announces build 2026-12-23-r3 and checks the expected Nexora bot ID 1575725472220708944. It registers /reach-us directly in guild 1563974834831097906 before the order logs and role checks, then verifies the command appears in the Discord REST list. Look for VERIFIED /reach-us guild command. If the build marker is absent, the host is running older files. If registration is disabled, set NEXORA_REGISTER_COMMANDS=true. If the Discord API rejects registration, retain the exact code and check the app installation/permissions.
