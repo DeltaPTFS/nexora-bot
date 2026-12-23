@@ -12,6 +12,12 @@ const base={user,client,id:'123456789012345679',channel:{type:1},inGuild:()=>fal
  const list=panel.components[0].components.at(-1).components[0];
  assert.equal(list.options.length,5);assert.equal(list.options[0].label,'Make an Order');
  assert.equal(reach.command.contexts[0],1);
+ const mobile={url:'https://cdn.discordapp.com/attachments/123/456/mobile.PNG?ex=1',name:'mobile.PNG',size:100};
+ const custom=reach.panel(mobile,null);assert.equal(custom.files.length,1);assert.equal(custom.components[0].components[0].items[0].media.url,mobile.url);
+ const heic=reach.panel({...mobile,name:'image.heic',contentType:'image/heic'},null);assert.equal(heic.files.length,2);assert.match(heic.components[0].components[3].content,/incompatible top banner/);
+ const invalid=reach.panel({url:'https://evil.invalid/x.png',name:'x.png',size:100,contentType:'image/png'},null);assert.equal(invalid.files.length,2);
+ const malformed=reach.panel({url:'nope'},null);assert.equal(malformed.files.length,2);
+
  let reply,modal,opened=0;
  let i={...base,isStringSelectMenu:()=>true,customId:'nx:reach:select',values:['orders'],reply:async a=>reply=a};
  assert(await reach.handle(i,()=>{throw Error('order must not open a ticket')}));
@@ -29,8 +35,10 @@ const base={user,client,id:'123456789012345679',channel:{type:1},inGuild:()=>fal
  await reach.handle(guildCmd,()=>{},async()=>({id:'1563974834831097906'}));assert.equal(sends,1);assert.equal(flags,64);assert.match(reply.content,/sent to your DMs/);
  await reach.handle({...guildCmd,guildId:'other-guild'},()=>{},async()=>({id:'1563974834831097906'}));assert.equal(sends,1);assert.match(reply.content,/restricted/);
  await reach.handle({...guildCmd,user:{...user,send:async()=>{throw Object.assign(Error('DM disabled'),{code:50007})}}},()=>{},async()=>({id:'1563974834831097906'}));assert.match(reply.content,/Enable direct messages/);
+ let attempts=0;await reach.handle({...guildCmd,options:{getAttachment:key=>key==='top-banner'?mobile:null},user:{...user,send:async payload=>{if(++attempts===1)throw Object.assign(Error('Bad form'),{code:50035});assert.equal(payload.files.length,2)}}},()=>{});assert.equal(attempts,2);assert.match(reply.content,/sent to your DMs/);
  const msg={author:user,id:'123456789012345680',client,content:'Hello there',channel:{type:1,send:async v=>reply=v}};
  global.fetch=async()=>({ok:false,status:404,json:async()=>({error:'No open ticket. Send ticket for instructions.'})});await tickets.handle(msg,async()=>{});assert.equal(reply.flags,32768);
  global.fetch=async()=>({ok:true,json:async()=>({id:'active-ticket',assignee:null})});await tickets.handle({...msg,author:{id:'123456789012345681'}},async()=>{});assert.equal(reply.embeds[0].title,'Message received');
  console.log('PASS: default assets, five choices, order link, modal, DM restriction, greeting menu, existing ticket reply');
 })().catch(e=>{console.error(e);process.exitCode=1});
+

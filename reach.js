@@ -15,21 +15,33 @@ const command={name:'reach-us',description:'Open your private Nexora Studios sup
  {type:11,name:'bottom-banner',description:'Optional image for the bottom of this private menu'}
 ]};
 const isDM=i=>!i.inGuild()&&i.channel?.type===ChannelType.DM;
-function banner(attachment,base,files){
- if(!attachment){files.push({attachment:path.join(__dirname,'assets',base),name:base});return 'attachment://'+base}
- const u=new URL(attachment.url);
- if(u.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(u.hostname)||!u.pathname.startsWith('/attachments/')||!/^image\/(png|jpeg|webp|gif)$/.test(attachment.contentType||'')||attachment.size>8*1024*1024)throw Error('Please attach a PNG, JPG, WEBP or GIF image under 8 MB.');
- return u.href;
+function banner(attachment,base,files,defaults,label){
+ if(attachment){
+  try{
+   const u=new URL(attachment.url||attachment.proxyURL);
+   const mime=String(attachment.contentType||attachment.content_type||'').toLowerCase().split(';')[0].trim();
+   const name=String(attachment.name||attachment.filename||u.pathname);
+   const safeType=/^image\/(png|jpe?g|webp|gif)$/.test(mime);
+   const unknownType=!mime||mime==='application/octet-stream';
+   const safeExtension=/\.(png|jpe?g|webp|gif)$/i.test(name);
+   const size=Number(attachment.size);
+   if(u.protocol==='https:'&&!u.username&&!u.password&&['cdn.discordapp.com','media.discordapp.net'].includes(u.hostname)&&u.pathname.startsWith('/attachments/')&&Number.isFinite(size)&&size>0&&size<=8*1024*1024&&(safeType||(unknownType&&safeExtension)))return u.href;
+  }catch{}
+  defaults.push(label);
+ }
+ files.push({attachment:path.join(__dirname,'assets',base),name:base});
+ return 'attachment://'+base;
 }
 function panel(top,bottom,notice){
- const files=[],first=banner(top,'reach-us-top.webp',files),last=banner(bottom,'reach-us-bottom.png',files);
+ const files=[],defaults=[],first=banner(top,'reach-us-top.webp',files,defaults,'top'),last=banner(bottom,'reach-us-bottom.png',files,defaults,'bottom');
+ const bannerNotice=defaults.length?' An incompatible '+defaults.join(' and ')+' banner upload was replaced with the original Nexora banner.':'';
  const text=(content)=>({type:10,content});
  const gallery=(url,description)=>({type:12,items:[{media:{url},description}]});
  return {flags:32768,allowedMentions:mentions,files,components:[{type:17,accent_color:0x0099ff,components:[
   gallery(first,'Nexora Studios — Building Beyond Boundaries'),
   text('## <:support:1576709367401549965> Reach Us | Nexora Studios™\nHave a question or need assistance? Choose the appropriate department below.'),
   text('> <:bot:1576699841545764998> **Discord — Preferred Contact Method**\n> Our support team assists you privately through this DM.\n\n> <:documents:1576713199376531607> **Email — Formal Correspondence**\n> nexorastudioscreate@gmail.com\n\n> <:store:1576709193275154632> **[Website — Orders & Billing]('+site+'/projects)**\n> Submit orders, track progress and request refunds.'),
-  text('Please do not share passwords, payment card details or credentials. Ticket conversations are stored for authorized support staff.'+(notice?'\n\n**Support status:** '+notice:'')),
+  text('Please do not share passwords, payment card details or credentials. Ticket conversations are stored for authorized support staff.'+(notice?'\n\n**Support status:** '+notice:'')+(bannerNotice?'\n\n'+bannerNotice.trim():'')),
   gallery(last,'Nexora blue divider'),
   {type:1,components:[{type:3,custom_id:'nx:reach:select',placeholder:'Select how we can assist you',min_values:1,max_values:1,options}]}
  ]}]};
@@ -47,17 +59,17 @@ async function handle(i,open,directory){
   try{
    if(i.guildId!==ids.guild){await i.editReply({content:'This command is restricted to the official Nexora server.',allowedMentions:mentions});return true}
    const payload=panel(i.options.getAttachment('top-banner'),i.options.getAttachment('bottom-banner'));
-   await i.user.send(payload);
+   try{await i.user.send(payload)}catch(e){if((e.code===50035||e.status===400)&&payload.files.length<2){await i.user.send(panel(undefined,undefined,'Custom banner could not be displayed; original banners are used.'))}else throw e}
    await i.editReply({content:'Your private Reach Us menu has been sent to your DMs. No ticket information is shared here.',allowedMentions:mentions});
   }catch(e){
-   const message=e.code===50007?'I could not DM you. Enable direct messages from server members, then try again, or DM Nexora Systems directly.':e.message?.startsWith('Please attach')?e.message:'Unable to send the private menu. DM Nexora Systems and send ticket to try again.';
+   const message=e.code===50007?'I could not DM you. Enable direct messages from server members, then try again, or DM Nexora Systems directly.' :'Unable to send the private menu. DM Nexora Systems and send ticket to try again.';
    await i.editReply({content:message,allowedMentions:mentions}).catch(()=>{});
   }
   return true;
  }
  if(!isDM(i)){await i.reply({content:'For privacy, use this menu in a direct message with Nexora Systems.',...(i.inGuild()?{flags:64}:{}),allowedMentions:mentions});return true}
  try{
-  if(cmd){await i.deferReply();await i.editReply(panel(i.options.getAttachment('top-banner'),i.options.getAttachment('bottom-banner')));return true}
+  if(cmd){await i.deferReply();const payload=panel(i.options.getAttachment('top-banner'),i.options.getAttachment('bottom-banner'));try{await i.editReply(payload)}catch(e){if((e.code===50035||e.status===400)&&payload.files.length<2)await i.editReply(panel(undefined,undefined,'Custom banner could not be displayed; original banners are used.'));else throw e}return true}
   if(menu){
    const value=i.values[0],option=options.find(x=>x.value===value);
    if(!option){await i.reply({content:'Select a valid support option.',allowedMentions:mentions});return true}
@@ -72,11 +84,12 @@ async function handle(i,open,directory){
   const id=await open({author:i.user,id:i.id,client:i.client},cat,body);
   await i.editReply({content:'<:check:1576697921498521601> **Private ticket opened**\nReference: `'+id+'`\nContinue sending messages in this DM. Our team will reply here.\nSend `status` to view your ticket or `close` to close it.',components:cat==='billing'?[{type:1,components:[link('Refund requests','/projects#refunds')]}]:[],allowedMentions:mentions});
  }catch(e){
-  const message=e.status===409?'You already have an open ticket. Continue sending messages in this DM.':e.status===403?'Support requires access to the official Nexora server. Contact us by email if you need help.':e.message?.startsWith('Please attach')?e.message:'Private support is temporarily unavailable. No new ticket is confirmed. Please try again or email nexorastudioscreate@gmail.com.';
+  const message=e.status===409?'You already have an open ticket. Continue sending messages in this DM.':e.status===403?'Support requires access to the official Nexora server. Contact us by email if you need help.' :'Private support is temporarily unavailable. No new ticket is confirmed. Please try again or email nexorastudioscreate@gmail.com.';
   if(i.deferred||i.replied)await i.editReply({content:message,allowedMentions:mentions}).catch(()=>{});else await i.reply({content:message,allowedMentions:mentions}).catch(()=>{});
  }
  return true;
 }
 module.exports={command,options,panel,register,registerGuild,handle};
+
 
 
